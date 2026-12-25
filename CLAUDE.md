@@ -10,7 +10,7 @@ Static, offline maths course. Vanilla JS, no libraries, opens by double-click. L
 5. Original problems only.
 
 ## Files
-- `assets/core.js` parser, MathML, speech, answer check, `MQ.skill`, `MQ.make` · `assets/figs.js` diagrams · `assets/toys.js` toys · `assets/app.js` screens
+- `assets/core.js` parser, MathML, speech, answer check, `MQ.skill`, `MQ.make` · `assets/figs.js` + `figs2.js` diagrams · `assets/toys.js` + `toys2.js` toys (`explore()` = sliders + picture + goal) · `assets/app.js` screens
 - `content/levels.js` the whole path (rows of later levels have a `plan`), ranks, card helpers `MQ.c`
 - `content/skills/lN.js` generators · `content/lN.js` missions
 

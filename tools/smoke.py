@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """Plays MathQuest in a real browser (Chromium through Playwright). Optional author tool.
 Usage: python3 tools/smoke.py [--shots FOLDER] [--part NAME]
-Without --part, all parts run at the same time (never more than half of the processor cores)."""
+Without --part, all parts run at the same time (never more than three quarters of the processor cores)."""
 import argparse, os, pathlib, subprocess, sys, time
 from concurrent.futures import ThreadPoolExecutor
 
 SIZES = {"desktop": {"width": 1200, "height": 900}, "phone": {"width": 390, "height": 800}}
-PARTS = [f"{size}-{kind}" for size in SIZES for kind in ("cards0", "cards1", "skills0", "skills1", "screens")] + ["toys", "flow"]
+PARTS = [f"{size}-{kind}" for size in SIZES for kind in ("cards0", "cards1", "cards2", "cards3", "skills0", "skills1", "skills2", "skills3", "screens")] + ["code", "toys", "flow"]
 ap = argparse.ArgumentParser(); ap.add_argument("--shots"); ap.add_argument("--part", choices=PARTS); args = ap.parse_args()
 
 def run_part(part):
@@ -17,7 +17,7 @@ def run_part(part):
 
 if not args.part:
     bad = 0
-    with ThreadPoolExecutor(max(1, min(len(PARTS), (os.cpu_count() or 2) // 2))) as ex:
+    with ThreadPoolExecutor(max(1, min(len(PARTS), (os.cpu_count() or 2) * 3 // 4))) as ex:
         for code, out in ex.map(run_part, PARTS): print(out, flush=True); bad |= code
     print("FAILED" if bad else "OK: every card, skill and screen works on desktop and phone"); sys.exit(bad)
 
@@ -47,7 +47,7 @@ def solve(page, wrong=False):
         x, y = p["answer"]
         svg = box.locator(".tapplane svg")
         r = svg.bounding_box(); k = r["width"] / 800
-        svg.click(position={"x": (400 + (-x if wrong else x) * 230 / 6 + (60 if wrong else 0)) * k, "y": (260 - y * 230 / 6) * k})
+        svg.click(position={"x": (400 + ((x - 1 if x > 0 else x + 1) if wrong else x) * 230 / 6) * k, "y": (260 - y * 230 / 6) * k})
     else:
         inputs = box.locator(".answer input")
         vals = p["answer"] if p["type"] == "pair" else [p["dbl"]]
@@ -105,12 +105,19 @@ with sync_playwright() as pw:
         def fracs(c):
             if c["mode"] == "sum": tap("✂️ Cut into the same pieces")
             else: tap("More bottom"); tap("More top")
+        def machine(c): slide(0, 1); tap("⚙️ Put it in"); page.locator(".toy input[type=text]").fill("x"); tap("Check rule"); assert "Not yet" in page.locator(".toy").inner_text(); page.locator(".toy input[type=text]").fill(c["f"]); tap("Check rule")
         def plotter(c): slide(0, c["target"][0] if "target" in c else 1); slide(1, c["target"][1] if "target" in c else 1)
         DO = {"blocks": blocks, "jump": jump, "sprint": sprint, "area": lambda c: (slide(0, 4), slide(1, 6)), "share": lambda c: tap("🍬 Give one to each plate", 3), "fracs": fracs,
               "fracarea": lambda c: slide(1, 3), "shift": lambda c: tap("× 10", 2), "percent": lambda c: slide(0, 25), "recipe": lambda c: slide(0, c["goal"]), "powers": lambda c: slide(0, 20),
               "square": lambda c: slide(0, 9), "sieve": lambda c: [tap(str(n)) for n in (2, 3, 5, 7)], "binary": binary, "order": order, "box": lambda c: slide(0, (c["target"] - c["b"]) // c["a"]),
               "terms": terms, "balance": balance, "ineq": lambda c: (slide(0, c["v"]), page.locator(".toy .btn", has_text=c["op"]).click()), "treasure": lambda c: [dig(*t) for t in c["targets"]],
-              "plotter": plotter, "color": lambda c: (slide(0, 255), slide(1, 128), slide(2, 0)), "zoom": lambda c: slide(0, 16)}
+              "plotter": plotter, "color": lambda c: (slide(0, 255), slide(1, 128), slide(2, 0)), "zoom": lambda c: slide(0, 16),
+              "machine": machine, "qtiles": lambda c: [(slide(0, a), slide(1, c["s"] - a)) for a in range(1, 7) if a * (c["s"] - a) == c["p"]][:1], "ball": lambda c: (slide(0, 5 * c["land"]), slide(1, c["land"])),
+              "parab": lambda c: (slide(0, c["a"]), slide(1, c["h"]), slide(2, c["k"])), "disc": lambda c: (slide(0, 4), slide(1, 4)), "grow": lambda c: (slide(0, 20), slide(1, 8)), "logs": lambda c: slide(0, c["goal"]),
+              "password": lambda c: (tap("a-z A-Z 0-9"), slide(0, 12)), "stairs": lambda c: (slide(0, c["goal"]), tap("🔁 Add a second staircase")), "angle": lambda c: slide(0, c["goal"]), "triangle": lambda c: (slide(0, 60), slide(1, 60)),
+              "roll": lambda c: slide(1, 100), "pyth": lambda c: (slide(0, 4), slide(1, 3)), "shadow": lambda c: slide(1, 5), "cubes": lambda c: (slide(0, 4), slide(1, 3), slide(2, 2)), "trig": lambda c: slide(0, 30), "unit": lambda c: slide(0, c["goal"]),
+              "waves": lambda c: slide(0, 4) if c.get("square") else (slide(0, 2), slide(1, 6)), "data": lambda c: [slide(i, v) for i, v in enumerate([5] * 5 if c.get("spread") else [3, 4, 5, 8, 20])], "liar": lambda c: slide(0, 95),
+              "dice": lambda c: tap(("Toss" if c["mode"] == "coin" else "Roll") + " 1000 times"), "choices": lambda c: (slide(0, 20), slide(1, 10), slide(2, 10)), "chance": lambda c: (slide(0, 10), slide(1, 10)), "bayes": lambda c: slide(0, 20), "bell": lambda c: slide(0, 2), "birthday": lambda c: slide(0, 23)}
         for mid, i, toy, cfg in page.evaluate("MQ.missions.flatMap(m=>m.cards.map((c,i)=>[m.id,i,c.toy,c.cfg])).filter(x=>x[2])"):
             page.evaluate(f"location.hash='#/m/{mid}/{i}'"); page.wait_for_timeout(30)
             try:
@@ -118,6 +125,25 @@ with sync_playwright() as pw:
                 DO[toy](cfg or {})
                 if "🎯" not in page.locator(".toy + .good").inner_text(): problems.append(f"{mid}/{i + 1} {toy}: goal not reached")
             except Exception as e: problems.append(f"{mid}/{i + 1} {toy}: {str(e)[:200]}")
+    if args.part == "code": # every code card: right output, an error message, and an endless loop is stopped. 3 cards at a time
+        pages = [br.new_page(viewport=SIZES["desktop"]) for _ in range(3)]
+        for q in pages: q.on("pageerror", lambda e: problems.append(f"code: {e}")); q.goto(URL); q.evaluate("localStorage.setItem('mathquest.v1', JSON.stringify({xp:1,all:true}))"); q.reload()
+        todo = pages[0].evaluate("""MQ.missions.flatMap(m=>m.cards.map((c,i)=>{ if (c.t!=='code') return 0; const o=[]; new Function('console', c.code)({log:(...a)=>o.push(a.join(' '))}); return [m.id,i,o.join('\\n'),/random/.test(c.code)] })).filter(Boolean)""")
+        for k in range(0, len(todo), 3):
+            batch = list(zip(pages, todo[k:k + 3])); out = lambda q: q.locator("pre.code").inner_text().strip()
+            for q, (mid, i, want, rnd) in batch: q.evaluate(f"location.hash='#/m/{mid}/{i}'"); q.locator(".codebox").wait_for(); q.get_by_text("▶ Run").click()
+            for q, (mid, i, want, rnd) in batch:
+                try: q.wait_for_function("([w,r])=>{const t=document.querySelector('pre.code').textContent.trim();return r?Math.abs(parseFloat(t)-parseFloat(w))<0.05:t===w}", arg=[want, rnd], timeout=5000)
+                except Exception: problems.append(f"{mid}/{i + 1} code: expected {want!r}, got {out(q)!r}")
+            for q, _ in batch: q.locator(".codebox").fill("let a = ;"); q.get_by_text("▶ Run").click()
+            for q, c in batch:
+                try: q.wait_for_function("document.querySelector('pre.code').textContent.includes('SyntaxError')", timeout=5000)
+                except Exception: problems.append(f"{c[0]}/{c[1] + 1} code: no error message: {out(q)!r}")
+            for q, _ in batch: q.locator(".codebox").fill("while(true){}"); q.get_by_text("▶ Run").click()
+            for q, c in batch:
+                try: q.wait_for_function("document.querySelector('pre.code').textContent.includes('3 seconds')", timeout=8000)
+                except Exception: problems.append(f"{c[0]}/{c[1] + 1} code: endless loop is not stopped: {out(q)!r}")
+        print(len(todo), "code cards run")
     if kind:
         size = SIZES[name]
         ctx = br.new_context(viewport=size); page = ctx.new_page(); at = {"w": "start"}
@@ -129,7 +155,7 @@ with sync_playwright() as pw:
         if SHOTS: page.screenshot(path=SHOTS / f"{name}-map.png")
         page.evaluate("localStorage.setItem('mathquest.v1', JSON.stringify({xp:1,all:true}))"); page.reload(); page.evaluate(SPY)
         cards = page.evaluate("MQ.missions.flatMap(m=>m.cards.map((c,i)=>[m.id,i,c.t]))")
-        half = [c for n, c in enumerate(cards) if kind == f"cards{n % 2}"]
+        half = [c for n, c in enumerate(cards) if kind == f"cards{n % 4}"]
         for mid, i, t in half:
             at["w"] = f"{name} {mid}/{i + 1} {t}"
             page.evaluate(f"location.hash='#/m/{mid}/{i}'"); page.wait_for_timeout(15)
@@ -145,17 +171,10 @@ with sync_playwright() as pw:
                 for b in page.locator(".chip").all(): b.click()
                 page.locator(".decode .part").first.click()
             if t == "practice": page.get_by_text("▶ Start").click()
-            if t == "code" and name == "desktop":
-                page.get_by_text("▶ Run").click(); page.wait_for_function("document.querySelector('pre.code').textContent.length>3", timeout=5000)
-                print("code output:", page.locator("pre.code").inner_text().split("\n"))
-                page.locator(".codebox").fill("while(true){}"); page.get_by_text("▶ Run").click(); page.wait_for_timeout(3600)
-                if "3 seconds" not in page.locator("pre.code").inner_text(): problems.append("endless loop is not stopped: " + page.locator("pre.code").inner_text())
-                page.locator(".codebox").fill("let a = ;"); page.get_by_text("▶ Run").click(); page.wait_for_timeout(500)
-                print("code error:", page.locator("pre.code").inner_text())
             overflow(page, at["w"])
             if SHOTS and (t in ("toy", "decode", "practice") or i % 4 == 1): page.locator(".card").screenshot(path=SHOTS / f"{name}-{mid}-{i + 1}-{t}.png")
         # every skill: one wrong answer, then the right one
-        for s in page.evaluate("MQ.skillOrder")[int(kind[-1])::2] if kind.startswith("skills") else []:
+        for s in page.evaluate("MQ.skillOrder")[int(kind[-1])::4] if kind.startswith("skills") else []:
             at["w"] = f"{name} skill {s}"; page.evaluate(f"location.hash='#/skill/{s}'"); page.wait_for_timeout(15)
             for n in range(5):
                 if n == 0: 

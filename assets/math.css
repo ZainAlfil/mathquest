@@ -93,3 +93,7 @@ a.planrow:hover { border-color: var(--blue); }
 .swatch { height: 6rem; border-radius: 0.8rem; border: 3px solid var(--line); }
 @media (max-width: 600px) { .slide { grid-template-columns: 1fr; gap: 0; } .formula { font-size: 1.4rem; } .formula.decode { font-size: 1.5rem; } .skillbar { grid-template-columns: 1fr; gap: 0.1rem; } #topbar { position: static; } }
 strong.c-blue { color: var(--blue); } strong.c-green { color: var(--green); }
+.stairs { display: grid; gap: 0.15rem; justify-content: center; margin: 0.5rem 0; }
+.st { width: 1.5rem; height: 1.2rem; border-radius: 0.2rem; background: var(--panel); }
+.st.a { background: var(--blue); } .st.b { background: var(--yellow); }
+@media (max-width: 600px) { .stairs { font-size: 0.8em; } .stairs { zoom: 0.8; } }

@@ -17,6 +17,8 @@
   function goalLine(h, text) { if (text) h.appendChild(el("p", "toy-goal", "🎯 " + text)); }
   function s(tag, a, text) { var e = document.createElementNS(SVG, tag); for (var k in a) e.setAttribute(k, a[k]); if (text !== undefined) e.textContent = text; return e; }
 
+  MQ.toyKit = { el: el, btn: btn, row: row, out: out, math: math, pic: pic, slide: slide, goalLine: goalLine };
+
   /* 1. number line jumps: { from, to, start, goal, by:[1,10] } */
   TOY.jump = function (h, c, goal) {
     var p = c.start, jumps = [], by = c.by || [1, 10], draw = pic(h), o = out(h); goalLine(h, c.goal !== undefined ? "Goal: land on " + MQ.big(c.goal) : "");

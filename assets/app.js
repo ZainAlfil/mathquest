@@ -102,7 +102,7 @@
 
   /* ---------- one problem: input, hint ladder, kind feedback ----------
      o: { help: true|false, single: one try only, dunno: true, onDone(ok, tries) } */
-  var KEYS = { int: ["−"], dec: ["−", "."], frac: ["/", "−"], expr: ["x", "+", "−", "(", ")"], ineq: ["x", "<", ">", "≤", "≥", "−"], pair: ["−"], str: [] };
+  var KEYS = { int: ["−"], dec: ["−", "."], frac: ["/", "−"], expr: ["x", "²", "+", "−", "(", ")"], ineq: ["x", "<", ">", "≤", "≥", "−"], pair: ["−"], str: [] };
   function problem(h, p, o) {
     var tries = 0, solved = false, level = 0, full = false, box = el("div", "problem"), fb = el("div", "feedback"), hints = el("div", "hints"), nav = el("div", "row pnav"), get, last = null, inputs = []; h.appendChild(box); fb.setAttribute("aria-live", "polite");
     var ctl = el("div", "row"), tag = el("span", "muted small", MQ.skills[p.skill].name + " · " + "★".repeat(p.difficulty) + "☆".repeat(5 - p.difficulty));
@@ -251,7 +251,7 @@
   }
   function showSkill(id) { var c = page("💪 " + MQ.skills[id].name, ["5 problems. They grow with you."]); main.appendChild(c); session(c, { n: 5, list: function () { return id; }, onEnd: function (good) { add(c, el("p", "score", good + " of 5"), skillBar(id), el("p", "muted small", "Mastered = 4 of 5 right, on two different days."), add(el("div", "row"), btn("🔁 5 more", "btn primary", function () { showSkill(id); }), link("🗺️ Map", "btn", "#/map"))); } }); }
   function showPlacement() {
-    var c = page("🧭 Placement check", ["Up to 16 questions. They get harder.", "Not sure? Tap “I don't know yet”. That is fine."]), Ls = LV.filter(levelBuilt), li = 0; main.appendChild(c); c.appendChild(btn("▶ Start", "btn primary big", function () { c.textContent = ""; round(); }));
+    var c = page("🧭 Placement check", ["Up to " + 4 * LV.filter(levelBuilt).length + " questions. They get harder.", "Not sure? Tap “I don't know yet”. That is fine."]), Ls = LV.filter(levelBuilt), li = 0; main.appendChild(c); c.appendChild(btn("▶ Start", "btn primary big", function () { c.textContent = ""; round(); }));
     function round() { var L = Ls[li], list = mix(levelSkills(L), 4), b = el("div"); c.textContent = ""; add(c, el("p", "muted small", "Part " + (li + 1)), b); session(b, { n: 4, help: false, single: true, dunno: true, quiet: true, d: 2, list: function (i) { return list[i]; }, onEnd: function (good) { if (good >= 3 && li < Ls.length - 1) { li++; round(); } else end(good >= 3 ? li + 1 : li); } }); }
     function end(k) { var L = Ls[Math.min(k, Ls.length - 1)]; S.place = { lv: L.n, d: dayNo() }; save(); c.textContent = ""; add(c, el("div", "cap-badge", L.belt), el("h2", null, k >= Ls.length ? "Wow. You know all built levels!" : "Start at level " + L.n + ": " + L.title), el("p", "line", L.can)); if (L.n > 0 && !levelOpen(L)) add(c, el("p", "line", "To open it, pass the test before it."), link("🏆 Take the level " + (L.n - 1) + " test", "btn primary", "#/test/" + (L.n - 1))); else { var f = L.missions.filter(function (x) { return !S.done[x.id]; })[0]; if (f) c.appendChild(link("▶ Start: " + f.title, "btn primary", f.test ? "#/test/" + L.n : "#/m/" + f.id)); } c.appendChild(link("🗺️ Map", "btn", "#/map")); }
   }

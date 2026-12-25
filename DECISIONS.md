@@ -1,9 +1,18 @@
 # DECISIONS
 
 ## Scope (2026-12-25)
-- **Levels 0-3 are built** (28 missions, 4 level tests, 51 generators). Levels 4-9 and the capstone show as "Coming soon".
+- **Levels 0-6 are built** (54 missions, 7 level tests, 93 generators). Levels 7-9 and the capstone show as "Coming soon".
   Their missions and lab ideas are in `content/levels.js` (`plan`). A level opens on the map when all its missions are written.
-- Toys that only later levels need (unit circle, Riemann rectangles, matrices…) are not built yet.
+- Toys that only later levels need (tangent line, Riemann rectangles, matrices…) are not built yet.
+
+- **Public on GitHub Pages** from branch `main`. The page is the same `index.html`; every push to `main` updates it.
+
+## Levels 4-6
+- Factoring asks for the two numbers in the brackets, not for a typed product. So no "is it factored?" check is needed.
+- The quadratic formula practice always has whole answers. Harder roots appear only in pictures and in the code card.
+- Ball toy: height = v·t − 5t² (gravity rounded to 10). Trigonometry uses rounded values that are shown in the problem.
+- Standard deviation divides by n, not n − 1. The difference is not explained yet.
+- Angles in formulas need the ° sign: `sin(30°)`. Without it the number is in radians, as in code.
 
 ## Engine
 - **Own project.** Only the look (`assets/style.css`) and engine ideas come from HackQuest. HackQuest was not changed, so links go one way for now.

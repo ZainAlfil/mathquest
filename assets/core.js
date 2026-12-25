@@ -18,22 +18,25 @@
       if (r[0] === "}") { out.push({ k: "}" }); i++; continue; }
       if ((m = /^"([^"]*)"/.exec(r))) { out.push({ k: "text", v: m[1] }); i += m[0].length; continue; }
       if ((m = /^(\d+(\.\d+)?|\.\d+)/.exec(r))) { out.push({ k: "num", v: m[0] }); i += m[0].length; continue; }
+      if ((m = /^log_(\d+)/.exec(r))) { out.push({ k: "fn", v: "log", base: +m[1] }); i += m[0].length; continue; }
+      if (r[0] === "Σ") { out.push({ k: "sum" }); i++; continue; }
       if ((m = /^(sqrt|sin|cos|tan|ln|log|abs|pi|theta)/i.exec(r))) {
         var w = m[0].toLowerCase();
         out.push(FUNCS[w] ? { k: "fn", v: w } : { k: "var", v: GREEK[w] }); i += w.length; continue;
       }
       if (r[0] === "√") { out.push({ k: "fn", v: "sqrt" }); i++; continue; }
-      if (/^[a-zπθ]/i.test(r)) { out.push({ k: "var", v: r[0] }); i++; continue; }
+      if (/^[a-zπθμσαβΔ]/i.test(r)) { out.push({ k: "var", v: r[0] }); i++; continue; }
       if (r[0] === "□") { out.push({ k: "box" }); i++; continue; }
       if (r[0] === "²" || r[0] === "³") { out.push({ k: "op", v: "^" }, { k: "num", v: r[0] === "²" ? "2" : "3" }); i++; continue; }
       if ((m = /^(<=|>=|!=|->|\*\*)/.exec(r))) { out.push({ k: "op", v: OPS[m[0]] }); i += 2; continue; }
-      if (/^[-−–+*×·\/÷^()=<>≤≥≠≈→±,;%!]/.test(r)) { out.push({ k: "op", v: OPS[r[0]] || r[0] }); i++; continue; }
+      if (/^[-−–+*×·\/÷^()=<>≤≥≠≈→±,;%!°]/.test(r)) { out.push({ k: "op", v: OPS[r[0]] || r[0] }); i++; continue; }
       throw new Error("I do not know this sign: " + r[0]);
     }
     return out;
   }
 
   /* ---------- 2. parser: text -> tree ---------- */
+  function bare(n) { while (n.t === "lab" || n.t === "par") n = n.a; return n; }
   function parse(src) {
     var T = tokens(src), p = 0, depth = 0;
     function peek(o) { return T[p + (o || 0)]; }
@@ -61,7 +64,7 @@
       var t = peek();
       if (!t) return false;
       if (t.k === "{") return !(peek(1) && peek(1).k === "op" && peek(1).v !== "(" && peek(2) && peek(2).k === "}");
-      return t.k === "var" || t.k === "fn" || t.k === "box" || (t.k === "op" && t.v === "(");
+      return t.k === "var" || t.k === "fn" || t.k === "box" || t.k === "sum" || (t.k === "op" && t.v === "(");
     }
     // The fraction bar holds tighter than × and ÷: 3 ÷ 1/4 means 3 ÷ (1/4), just like it looks on paper.
     function frac() { var a = unary(), o; while ((o = takeOp("/"))) a = { t: "bin", op: "/", lab: o.lab, a: a, b: unary() }; return a; }
@@ -84,6 +87,7 @@
       for (;;) {
         if (isOp("^")) { p++; a = { t: "pow", a: a, b: unary() }; }
         else if (isOp("%")) { p++; a = { t: "pct", a: a }; }
+        else if (isOp("°")) { p++; a = { t: "deg", a: a }; }
         else if (isOp("!")) { p++; a = { t: "fact", a: a }; }
         else return a;
       }
@@ -98,7 +102,11 @@
       if (t.k === "text") return { t: "text", v: t.v };
       if (t.k === "box") return { t: "box" };
       if (t.k === "{") { a = rel(); if (!peek() || peek().k !== "}") throw new Error("Missing }"); p++; return { t: "lab", k: t.v, a: a }; }
-      if (t.k === "fn") { a = isOp("(") ? atom() : power(); return { t: "call", f: t.v, a: a.t === "par" ? a.a : a }; }
+      if (t.k === "fn") { a = isOp("(") ? atom() : power(); return { t: "call", f: t.v, base: t.base, a: a.t === "par" ? a.a : a }; }
+      if (t.k === "sum") { // Σ(k=1, 5, 2k)
+        a = atom(); if (a.t !== "par" || a.a.t !== "list" || a.a.l.length !== 3 || bare(a.a.l[0]).t !== "rel") throw new Error("Write Σ(k=1, 5, 2k)");
+        return { t: "sum", from: a.a.l[0], to: a.a.l[1], a: a.a.l[2] };
+      }
       if (t.k === "op" && t.v === "(") {
         a = rel();
         if (isOp(",;")) { var l = [a]; while (isOp(",;")) { p++; l.push(rel()); } a = { t: "list", l: l }; }
@@ -121,9 +129,12 @@
       case "neg": return -calc(n.a, vars);
       case "par": case "lab": return calc(n.a, vars);
       case "pct": return calc(n.a, vars) / 100;
+      case "deg": return calc(n.a, vars) * Math.PI / 180;
       case "fact": var k = calc(n.a, vars), f = 1; if (k < 0 || k > 170 || k % 1) return NaN; while (k > 1) f *= k--; return f;
       case "pow": return Math.pow(calc(n.a, vars), calc(n.b, vars));
-      case "call": var x = calc(n.a, vars); return n.f === "ln" ? Math.log(x) : n.f === "log" ? Math.log10(x) : Math[n.f](x);
+      case "call": var x = calc(n.a, vars); return n.base ? +(Math.log(x) / Math.log(n.base)).toFixed(12) : n.f === "ln" ? Math.log(x) : n.f === "log" ? Math.log10(x) : Math[n.f](x);
+      case "sum": var fr = bare(n.from), nm = bare(fr.parts[0]).v, tot = 0, w = {}, key; for (key in vars || {}) w[key] = vars[key];
+        for (var j = calc(fr.parts[1], vars), end = calc(n.to, vars), c = 0; j <= end && c < 1e5; j++, c++) { w[nm] = j; tot += calc(n.a, w); } return tot;
       case "bin": var a = calc(n.a, vars), b = calc(n.b, vars);
         switch (n.op) { case "+": return a + b; case "-": return a - b; case "/": case "÷": return a / b; case "±": throw new Error("± means two answers"); default: return a * b; }
     }
@@ -179,9 +190,11 @@
         case "par": return row([mo("(")].concat(n.a.t === "list" ? commas(n.a.l) : [go(n.a)], [mo(")")]));
         case "lab": return part(n.k, go(n.a));
         case "pct": return row([go(n.a), mo("%")]);
+        case "deg": return row([go(n.a), mo("°")]);
         case "fact": return row([go(n.a), mo("!")]);
         case "pow": return e("msup", null, [go(n.a), go(un(n.b))]);
-        case "call": return n.f === "sqrt" ? e("msqrt", null, [go(n.a)]) : row([e("mi", "m-fn", n.f), mo("("), go(n.a), mo(")")]);
+        case "call": return n.f === "sqrt" ? e("msqrt", null, [go(n.a)]) : n.f === "abs" ? row([mo("|"), go(n.a), mo("|")]) : row([n.base ? e("msub", null, [e("mi", "m-fn", "log"), e("mn", "m-num", String(n.base))]) : e("mi", "m-fn", n.f), mo("("), go(n.a), mo(")")]);
+        case "sum": return row([e("munderover", null, [mo("Σ"), go(n.from), go(n.to)]), go(n.a)]);
         case "bin":
           if (n.op === "/") return e("mfrac", null, [go(un(n.a)), go(un(n.b))]);
           return row(n.op === "" ? [go(n.a), go(n.b)] : [go(n.a), mo(n.op, n.lab), go(n.b)]);
@@ -209,13 +222,15 @@
     function simple(n) { while (n.t === "par" || n.t === "lab") n = n.a; return n.t === "n" || n.t === "v" || n.t === "box" || n.t === "text" || (n.t === "bin" && n.op === ""); }
     function go(n) {
       switch (n.t) {
-        case "n": return n.raw; case "v": return n.v === "π" ? "pi" : n.v === "θ" ? "theta" : n.v; case "text": return n.v; case "box": return "what";
+        case "n": return n.raw; case "v": return ({ "π": "pi", "θ": "theta", "μ": "mew", "σ": "sigma", "α": "alpha", "β": "beta", "Δ": "delta" })[n.v] || n.v; case "text": return n.v; case "box": return "what";
         case "neg": return "minus " + go(n.a); case "lab": return go(n.a);
         case "par": return n.a.t === "list" ? "the point " + n.a.l.map(go).join(", ") : "bracket " + go(n.a) + " close bracket";
-        case "pct": return go(n.a) + " percent"; case "fact": return go(n.a) + " factorial";
+        case "pct": return go(n.a) + " percent"; case "deg": return go(n.a) + " degrees"; case "fact": return go(n.a) + " factorial";
         case "pow": var b = un(n.b); return go(n.a) + (b.t === "n" && b.v === 2 ? " squared" : b.t === "n" && b.v === 3 ? " cubed" : " to the power of " + go(b));
-        case "call": return (n.f === "sqrt" ? "the square root of " : n.f + " of ") + go(n.a);
+        case "call": return (n.f === "sqrt" ? "the square root of " : n.f === "abs" ? "the absolute value of " : n.base ? "log base " + n.base + " of " : n.f + " of ") + go(n.a);
+        case "sum": return "the sum from " + go(n.from) + " to " + go(n.to) + " of " + go(n.a);
         case "bin":
+          if (n.op === "" && bare(n.a).t === "v" && /^[fgP]$/.test(bare(n.a).v) && n.b.t === "par") return go(n.a) + " of " + go(n.b.a);
           if (n.op === "/") return go(un(n.a)) + (simple(n.a) ? " over " : ", all over, ") + go(un(n.b));
           return go(n.a) + " " + (SAY[n.op] ? SAY[n.op] + " " : "") + go(n.b);
         case "rel": return n.parts.map(function (x, i) { return (i ? SAY[n.ops[i - 1].v] + " " : "") + go(x); }).join(" ");

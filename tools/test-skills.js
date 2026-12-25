@@ -2,7 +2,7 @@
 "use strict";
 const path = require("path"), fs = require("fs"), ROOT = path.join(__dirname, "..");
 const MQ = require("../assets/core.js"); globalThis.MQ = MQ;
-require("../assets/figs.js");
+require("../assets/figs.js"); require("../assets/figs2.js");
 for (const f of fs.readdirSync(path.join(ROOT, "content/skills")).sort()) require(path.join(ROOT, "content/skills", f));
 const RUNS = 500, errors = [], warns = new Set();
 const words = s => s.replace(/\$[^$]*\$/g, "F").replace(/\*\*/g, "").split(/\s+/).filter(Boolean).length;
@@ -50,6 +50,7 @@ for (const id of MQ.skillOrder) {
     if (/^(int|dec|frac)$/.test(p.type) && p.f && /□/.test(p.f)) { // put the answer into the box and check that it is true
       const full = p.f.replace("□", "(" + (p.type === "frac" ? p.answer.join("/") : p.answer) + ")"), a = MQ.parse(full); if (a.t === "rel") { const v = a.parts.map(x => MQ.calc(x)); if (Math.abs(v[0] - v[1]) > 1e-6 * Math.max(1, Math.abs(v[0]))) fail("answer does not fit formula " + full, p); } }
     if (/^eq-/.test(id)) { const a = MQ.parse(p.f), v = a.parts.map(x => MQ.calc(x, { x: p.answer })); if (Math.abs(v[0] - v[1]) > 1e-9) fail("x does not solve " + p.f, p); }
+    if (p.zeros) p.answer.forEach(v => { if (Math.abs(MQ.calc(MQ.parse(p.zeros), { x: v })) > 1e-9) fail("not a zero: " + v, p); });
     if (p.fig) MQ.fig(p.fig[0], p.fig[1]);
     p.q.split(/(?<=[.?!])\s/).forEach(l => { if (words(l) > 12) warns.add(id + ": long line (" + words(l) + "): " + l.replace(/\d+/g, "#")); });
     [...p.h, ...p.worked, ...p.wrong.map(w => w.m)].forEach(l => l.split(/(?<=[.?!])\s/).forEach(s => { if (words(s) > 12) warns.add(id + ": long line (" + words(s) + "): " + s.replace(/\d+/g, "#")); }));

@@ -7,9 +7,9 @@ const err = [], warn = [];
 const html = fs.readFileSync(path.join(ROOT, "index.html"), "utf8"), files = [...html.matchAll(/<script src="([^"]+)"/g)].map(m => m[1]);
 if (/(src|href)="https?:/.test(html)) err.push("index.html loads something from the internet");
 globalThis.MQ = require("../assets/core.js");
-for (const f of files) { const p = path.join(ROOT, f); if (!fs.existsSync(p)) { err.push("missing file " + f); continue; } if (!/assets\/(app|toys)\.js/.test(f)) require(p); }
+for (const f of files) { const p = path.join(ROOT, f); if (!fs.existsSync(p)) { err.push("missing file " + f); continue; } if (!/assets\/(app|toys\d?)\.js/.test(f)) require(p); }
 for (const f of files) { const t = fs.readFileSync(path.join(ROOT, f), "utf8"); if (/\beval\s*\(|new Function\b/.test(t.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, ""))) err.push(f + ": uses eval"); }
-const toySrc = fs.readFileSync(path.join(ROOT, "assets/toys.js"), "utf8"), TOYS = new Set([...toySrc.matchAll(/TOY\.(\w+) = /g)].map(m => m[1]));
+const toySrc = ["toys", "toys2"].map(f => fs.readFileSync(path.join(ROOT, "assets/" + f + ".js"), "utf8")).join("\n"), TOYS = new Set([...toySrc.matchAll(/TOY\.(\w+) = /g)].map(m => m[1]));
 const GL = {}; MQ.glossary.forEach(g => { [g.w, ...g.forms].forEach(f => { GL[f.toLowerCase()] = g; }); });
 const SY = new Set(MQ.symbols.map(s => s.s));
 const words = s => s.replace(/\$[^$]*\$/g, "F").replace(/\*\*|`/g, "").split(/\s+/).filter(w => /[\p{L}\p{N}]/u.test(w)).length;

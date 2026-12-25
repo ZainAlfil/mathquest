@@ -103,8 +103,9 @@
     for (i = -n; i <= n; i++) if (i && (n <= 6 || i % 2 === 0)) s += T(X(i), 284, neg(i), "#b6bfdc", 18) + T(388, Yy(i) + 6, neg(i), "#b6bfdc", 18, "end");
     (c.lines || []).forEach(function (q, k) { var pts = [], a, m = q[0], b = q[1]; [-n, n].forEach(function (xv) { a = m * xv + b; if (Math.abs(a) <= n) pts.push([xv, a]); }); if (m) [-n, n].forEach(function (yv) { a = (yv - b) / m; if (Math.abs(a) < n) pts.push([a, yv]); });
       if (pts.length > 1) s += L(X(pts[0][0]), Yy(pts[0][1]), X(pts[1][0]), Yy(pts[1][1]), cols[k % 3], 6); if (q[2]) s += T(20, 60 + k * 40, neg(q[2]), cols[k % 3], 26, "start"); says.push("A line" + (q[2] ? ": " + q[2] : "") + " with slope " + m + ", crossing the y axis at " + b); });
+    (c.curves || []).forEach(function (q, k) { var a = MQ.parse(q[0]), d = "", pen = false, xv, yv; for (i = -n * 20; i <= n * 20; i++) { xv = i / 20; yv = MQ.calc(a, { x: xv }); if (Math.abs(yv) <= n * 1.02) { d += (pen ? "L" : "M") + X(xv).toFixed(1) + " " + Yy(yv).toFixed(1); pen = true; } else pen = false; } s += '<path d="' + d + '" fill="none" stroke="' + cols[k % 3] + '" stroke-width="6" stroke-linecap="round"/>'; if (q[1]) s += T(20, 60 + k * 40, neg(q[1]), cols[k % 3], 26, "start"); says.push("A curve" + (q[1] ? ": " + q[1] : "")); });
     if (c.tri) { var t = c.tri; s += L(X(t[0]), Yy(t[1]), X(t[2]), Yy(t[1]), B, 5, 'stroke-dasharray="4 9"') + L(X(t[2]), Yy(t[1]), X(t[2]), Yy(t[3]), Y, 5, 'stroke-dasharray="4 9"') + T((X(t[0]) + X(t[2])) / 2, Yy(t[1]) + (t[3] > t[1] ? (t[1] === 0 ? 52 : 30) : -14), "run " + (t[2] - t[0]), B, 24) + T(X(t[2]) + 12, (Yy(t[1]) + Yy(t[3])) / 2 + 8, "rise " + neg(t[3] - t[1]), Y, 24, "start"); }
-    (c.pts || []).forEach(function (q) { s += C(X(q[0]), Yy(q[1]), 11, Y, NAVY, 3); if (q[2]) s += T(X(q[0]) + (q[0] < 0 ? -16 : 16), Yy(q[1]) - 14, neg(q[2]), Y, 26, q[0] < 0 ? "end" : "start"); if (!c.quiet) says.push("Point " + (q[2] || "") + " at " + q[0] + ", " + q[1]); });
+    (c.pts || []).forEach(function (q) { s += C(X(q[0]), Yy(q[1]), 11, Y, NAVY, 3); if (q[2]) s += T(X(q[0]) + (q[0] < 0 ? -16 : 16), Yy(q[1]) - 14 + (q[3] || 0), neg(q[2]), Y, 26, q[0] < 0 ? "end" : "start"); if (!c.quiet) says.push("Point " + (q[2] || "") + " at " + q[0] + ", " + q[1]); });
     return wrap(H, s, "Graph with x and y axis from -" + n + " to " + n + ". " + says.join(". ") + ".");
   };
   // table: { head:["a","b"], rows:[["1","2"]] }
@@ -149,6 +150,23 @@
     return wrap(y + (c.note ? 140 : 86), s, "Blocks: " + c.list.join(", ") + "." + (c.note ? " " + c.note : ""));
   };
 
+  // columns: { vals:[1,2,4,8], names:["day 1",...], also:[...] } a second row of values is drawn beside it
+  F.columns = function (c) {
+    var m = Math.max.apply(null, c.vals.concat(c.also || [])) || 1, n = c.vals.length, w = 740 / n, s = "", two = !!c.also, fs = Math.min(24, w * 0.36);
+    c.vals.forEach(function (v, i) { var a = 30 + i * w + (two ? 0 : w * 0.07), bw = two ? w * 0.4 : w * 0.7, h = 190 * v / m; s += R(a + w * 0.08, 240 - h, bw, h, G); s += T(a + w * 0.08 + bw / 2, 230 - h, c.tops ? c.tops[i] : v, G, two ? fs * 0.8 : fs); if (two) { h = 190 * c.also[i] / m; s += R(a + w * 0.52, 240 - h, bw, h, B) + T(a + w * 0.52 + bw / 2, 230 - h, c.also[i], B, fs * 0.8); } s += T(30 + (i + 0.5) * w, 272, c.names ? c.names[i] : i + 1, W, fs); });
+    return wrap(292, s + L(30, 240, 770, 240, W, 4), (c.tops ? "Cut-off columns for " + c.tops.join(" and ") + ". Heights in the picture: " : "Columns: ") + c.vals.join(", ") + (two ? ". Beside them: " + c.also.join(", ") : "") + ".");
+  };
+  // algebra tiles: (x + a)(x + b)
+  F.qtiles = function (c) {
+    var u = 34, X = 116, ox = 270, oy = 60, s = "", i, j, a = c.a, b = c.b;
+    s += R(ox, oy, X, X, "#3d3510", Y, 4) + T(ox + X / 2, oy + X / 2 + 12, "x²", Y, 34);
+    for (i = 0; i < a; i++) s += R(ox + X + i * u, oy, u, X, "#14361f", G, 3) + T(ox + X + i * u + u / 2, oy + X / 2 + 8, "x", G, 24);
+    for (j = 0; j < b; j++) { s += R(ox, oy + X + j * u, X, u, "#14361f", G, 3) + T(ox + X / 2, oy + X + j * u + 25, "x", G, 24); for (i = 0; i < a; i++) s += R(ox + X + i * u, oy + X + j * u, u, u, "#1d3a66", B, 3) + T(ox + X + i * u + u / 2, oy + X + j * u + 24, "1", B, 20); }
+    s += T(ox + X / 2, 44, "x", Y, 28) + T(ox - 26, oy + X / 2 + 8, "x", Y, 28); if (a) s += T(ox + X + a * u / 2, 44, "+ " + a, B, 28); if (b) s += T(ox - 36, oy + X + b * u / 2 + 10, "+ " + b, B, 28);
+    return wrap(oy + X + b * u + 30, s, "Tiles for x plus " + a + " times x plus " + b + ": one x squared, " + (a + b) + " x strips and " + a * b + " ones.");
+  };
+
+  MQ.figKit = { T: T, R: R, L: L, C: C, arrow: arrow, wrap: wrap, frac: frac, neg: neg, slice: slice, Y: Y, B: B, G: G, W: W, P: P, DIM: DIM, NAVY: NAVY };
   MQ.figs = F;
   MQ.fig = function (name, cfg) { if (!F[name]) throw new Error("No diagram called " + name); return F[name](cfg || {}); };
   if (typeof module !== "undefined") module.exports = MQ;
